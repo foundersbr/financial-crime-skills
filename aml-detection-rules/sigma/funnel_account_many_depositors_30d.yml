@@ -1,0 +1,48 @@
+title: Cash Deposit
+id: f8d50cf2-8a12-42ac-95ad-ea392356ec72
+name: aml_cash_in
+status: experimental
+description: >-
+  Any cash deposit. Base event for the funnel-account correlation rule in this
+  file; on its own it is not an alert.
+references:
+  - https://www.fincen.gov/resources/advisories/fincen-advisory-fin-2014-a005
+author: compliance-aml contributors
+date: 2026-12-04
+logsource:
+  product: core_banking
+  category: financial_transaction
+detection:
+  selection:
+    channel: CASH
+    direction: IN
+  condition: selection
+falsepositives:
+  - Every cash deposit matches; only the correlation rule is meant to alert
+level: informational
+---
+title: Funnel Account - Cash Deposited By Many Different People Within 30 Days
+id: b7429c14-81ab-433b-9426-588c87b89f50
+status: experimental
+description: >-
+  Cash deposited into one account by three or more different conductors within
+  30 days, a funnel-account indicator (FinCEN Advisory FIN-2014-A005). The SQL
+  scenario funnel_account additionally requires the money to leave the account
+  quickly, which makes it the higher-precision version of this alert.
+references:
+  - https://www.fincen.gov/resources/advisories/fincen-advisory-fin-2014-a005
+author: compliance-aml contributors
+date: 2026-12-04
+correlation:
+  type: value_count
+  rules:
+    - aml_cash_in
+  group-by:
+    - account_id
+  timespan: 30d
+  condition:
+    field: conductor_id
+    gte: 3
+falsepositives:
+  - Business accounts where several employees make the deposits (exclude known employee conductors)
+level: medium

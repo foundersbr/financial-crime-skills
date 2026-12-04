@@ -5,18 +5,6 @@ description: "Red flags, detection queries, and investigation procedures for 7 a
 
 # Accounting Fraud Indicators Skill
 
-## GateGuard Facts
-
-**Harness that loads this file:** Claude Code skills system — SKILL.md files in `~/.claude/skills/` are discovered and loaded by the Claude Code CLI when a user invokes a skill by name or when the agent system matches a task to a skill description.
-
-**Agent behaviour this skill changes:** When invoked, the agent adopts a defensive accounting fraud detection methodology — providing red flags, SQL/Splunk detection queries, and investigation procedures for 7 fraud categories. The agent shifts from general assistance to a structured auditor/compliance analyst persona focused on detection and prevention.
-
-**No existing instruction file covers this:** This skill was created from original analysis of 10 DOJ prosecutions (2015-2024) — John Bean ($133M+ payroll tax float), Jack Fisher ($1.3B+ fraudulent deductions), Gordon Beckstead ($50M+ crypto mixing), Rui Fang Yu ($20M+ cash structuring), Randolph Hirsch ($15.9M+ Ponzi), Douglas Richardson (wire fraud), Jonathan Weston ($6.8M+ fictitious vendors), James Nix ($6M+ fiduciary abuse), Ronald Deabler ($5.3M+ straw investors), Angelica Mendoza Rubio ($5.1M+ offshore layering). No prior skill in the user's 4,761 SKILL.md files addresses accounting fraud indicators.
-
-**User's verbatim instruction:** "pode criar e faca uma copia coloque aqui C:\Users\kelvin\Desktop\Laundry vou subir no github, faca um documentozinho de apresentacao legal em ingles, pode criar outrs skills para combater lavagem de dinheiro com base no documento que eu enviei."
-
----
-
 ## When to Use
 
 - Conducting fraud risk assessments for financial institutions or corporate clients

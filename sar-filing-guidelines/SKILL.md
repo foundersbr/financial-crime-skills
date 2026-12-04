@@ -1,337 +1,171 @@
 ---
 name: sar-filing-guidelines
-description: "Suspicious Activity Report (SAR) and Suspicious Transaction Report (STR) filing procedures for financial institutions. Covers regulatory requirements, narrative writing, evidence packaging, filing timelines, and quality control for FinCEN/FinTRAC/AUSTRAC/goAML submissions."
+description: Use when deciding whether, when or how to file a Suspicious Activity Report (SAR), a suspicious transaction or matter report (STR, SMR) or a related report (CTR, OFAC blocking report, UK DAML request, COAF communication); when working out a filing threshold or deadline for a bank, money services business, casino or broker-dealer; when writing or reviewing a SAR narrative; or when handling corrections, continuing activity, attachments, advisory key terms, confidentiality or tipping off in the US, Canada, the UK, the EU, Australia or Brazil.
 ---
 
-# SAR/STR Filing Guidelines Skill
-
-## When to Use
-
-- Preparing SAR/STR filings for financial institutions
-- Building SAR filing workflows in compliance systems
-- Training AML analysts on narrative writing standards
-- Quality assurance review of SAR filings
-- Regulatory examination preparation
-- Converting investigation findings into regulatory reports
-
-## When NOT to Use
-
-- **Evading SAR filing requirements** — this skill supports compliance
-- **Structuring transactions to avoid thresholds** — illegal
-- **Legal advice** — consult qualified counsel for specific cases
-- **Filing on behalf of others without authorization** — unauthorized practice
-
-## Regulatory Framework
-
-### United States (FinCEN)
-
-| Requirement | Threshold | Timeline | Form |
-|-------------|-----------|----------|------|
-| **SAR** | ≥$5,000 (known suspect), ≥$25,000 (unknown) | 30 calendar days from detection | FinCEN SAR (BSA E-Filing) |
-| **CTR** | >$10,000 cash | 15 calendar days | FinCEN CTR |
-| **Form 8300** | >$10,000 cash (trade/business) | 15 calendar days | IRS Form 8300 |
-| **FBAR** | >$10,000 foreign accounts | Annual (April 15) | FinCEN Form 114 |
-
-**Key Regulations:**
-- **31 CFR § 1020.320**: SAR filing requirements
-- **31 CFR § 1010.306**: CTR filing requirements
-- **FinCEN Advisory FIN-2019-A003**: BEC/payroll fraud
-- **FinCEN Advisory FIN-2020-A006**: COVID-19 fraud
-- **FinCEN Advisory FIN-2023-A001**: Investment fraud/Ponzi
-
-### Canada (FINTRAC)
-
-| Report | Threshold | Timeline |
-|--------|-----------|----------|
-| **STR** | Reasonable grounds to suspect ML/TF | As soon as practicable (≤30 days) |
-| **LCTR** | ≥$10,000 CAD cash | 15 calendar days |
-| **EFT** | ≥$10,000 CAD international EFT | 5 business days |
-| **CCR** | ≥$10,000 CAD casino | 15 calendar days |
-
-**Guidance:** FINTRAC Guidelines 1-10, especially Guideline 2 (Suspicious Transactions)
-
-### European Union (goAML / National FIUs)
-
-- **4AMLD/5AMLD/6AMLD**: Harmonized SAR/STR requirements
-- **Threshold**: No minimum — any suspicion triggers obligation
-- **Timeline**: "Without delay" (typically ≤30 days)
-- **Platform**: goAML (standardized XML schema)
-
-### Australia (AUSTRAC)
-
-| Report | Threshold | Timeline |
-|--------|-----------|----------|
-| **SMR** | Reasonable suspicion | 24-48 hours (high risk), ≤30 days |
-| **TTR** | ≥$10,000 AUD cash | 10 business days |
-| **IFTR** | ≥$10,000 AUD international | 10 business days |
-
-### United Kingdom (NCA SAR Portal)
-
-- **SAR**: Suspicion of ML/POCA offences
-- **Threshold**: No minimum
-- **Timeline**: "As soon as practicable"
-- **DAML**: Defence Against Money Laundering request if ongoing
-
-## SAR Filing Decision Matrix
-
-```mermaid
-graph TD
-    A[Alert/Investigation Complete] --> B{Meets Filing Threshold?}
-    B -->|No| C[Document Decision Not to File]
-    B -->|Yes| D{High Risk / Ongoing?}
-    D -->|Yes| E[File SAR + Request DAML/Keep Open]
-    D -->|No| F[File Standard SAR]
-    C --> G[Retain Records 5 Years]
-    E --> G
-    F --> G
-```
-
-### Mandatory Filing Triggers (File SAR Regardless of Amount)
-
-- [ ] **Insider abuse** — Employee/officer/director involvement
-- [ ] **Computer intrusion** — Unauthorized system access
-- [ ] **Terrorist financing** — OFAC/SDN match, known TF typology
-- [ ] **Human trafficking** — Known indicators (FINCEN Advisory 2020)
-- [ ] **Elder financial exploitation** — Vulnerable adult victimization
-- [ ] **Ransomware payment** — Known ransomware wallet interaction
-- [ ] **Sanctions evasion** — OFAC/Consolidated list circumvention
-
-## Narrative Writing Standards
-
-### FinCEN SAR Narrative Structure (Required Sections)
-
-```
-SECTION 1: SUMMARY (1-2 paragraphs)
-- Who: Subject(s) name, ID, role
-- What: Suspicious activity type
-- When: Date range
-- Where: Accounts, branches, channels
-- How much: Dollar amounts (USD)
-- Why: Basis for suspicion
-
-SECTION 2: BACKGROUND (1-3 paragraphs)
-- Customer profile: Occupation, business type, account history
-- Relationship duration, normal activity patterns
-- Previous SARs/alerts on same subject
-
-SECTION 3: SUSPICIOUS ACTIVITY (Core - 3-10 paragraphs)
-- Chronological description of each suspicious transaction/pattern
-- Specific dates, amounts, counterparties, channels
-- How activity deviates from expected behavior
-- Connection to known typology (cite advisory/case)
-- Red flags observed (structuring, layering, integration)
-
-SECTION 4: INVESTIGATION PERFORMED
-- Data sources reviewed (KYC, transaction history, public records)
-- Interviews conducted (internal, customer if applicable)
-- External queries (LexisNexis, World-Check, OFAC, blockchain)
-- Findings that support/do not support suspicion
-
-SECTION 5: ACTION TAKEN
-- Account restrictions/closures
-- Funds frozen
-- Law enforcement contacted (agency, contact, date)
-- DAML requested (UK) / Keep-open letter (US)
-- Referral to regulator (OCC, FDIC, Fed, state)
-
-SECTION 6: ATTACHMENTS
-- Transaction detail reports
-- Account opening documents
-- Investigation memorandum
-- Supporting evidence (emails, docs, blockchain graphs)
-```
-
-### Narrative Quality Checklist
-
-| Element | Standard | Common Deficiency |
-|---------|----------|-------------------|
-| **Subject Identification** | Full legal name, DOB, SSN/TIN, address, phone | Missing TIN, outdated address |
-| **Activity Description** | Specific dates, amounts, txn IDs, counterparties | Vague "multiple transactions" |
-| **Deviation from Norm** | Quantitative comparison to baseline | No baseline provided |
-| **Typology Linkage** | Cite specific FinCEN advisory / case / typology | Generic "money laundering" |
-| **Evidence Citation** | Reference attachments by exhibit number | Evidence described but not attached |
-| **Action Taken** | Specific, dated, responsible party | "Account monitored" without detail |
-
-### DO / DON'T Examples
-
-**DO:**
-> "Between 2024-01-15 and 2024-03-20, Subject John Smith (SSN: XXX-XX-1234) conducted 47 cash deposits totaling $248,500 into Account #123456789. Deposits ranged from $4,800 to $9,950, with 42 deposits (89%) between $9,000-$9,950, consistent with structuring to avoid CTR filing. This deviates from the subject's 3-year average of 2 cash deposits/month totaling <$5,000. Pattern matches FinCEN Advisory FIN-2019-A003 structuring typology."
-
-**DON'T:**
-> "Customer made suspicious cash deposits that appear structured. Many deposits were just under $10,000. We suspect money laundering."
-
-## Evidence Packaging
-
-### Required Attachments (Minimum)
-
-| Attachment | Description | Format |
-|------------|-------------|--------|
-| **Exhibit A** | Subject profile (KYC, beneficial ownership) | PDF |
-| **Exhibit B** | Transaction detail report (date range + 90 days prior) | CSV/Excel |
-| **Exhibit C** | Account statements for suspicious period | PDF |
-| **Exhibit D** | SAR narrative (this document) | PDF |
-| **Exhibit E** | Investigation memorandum | PDF |
-
-### Supplemental by Typology
-
-| Typology | Additional Exhibits |
-|----------|---------------------|
-| **Structuring** | Daily deposit log, CTR threshold analysis |
-| **Layering** | Funds flow diagram, inter-account transfer map |
-| **Trade-Based ML** | Invoices, shipping docs, customs records |
-| **Crypto** | Blockchain graph (GraphML), address cluster, exchange deposits |
-| **Payroll Float** | Form 941s, EFTPS records, bank statements, payroll registers |
-| **Ponzi** | Investor list, redemption records, promoter communications |
-| **BEC** | Email headers, wire instructions, callback records |
-
-### Digital Evidence Standards
-
-- **Blockchain**: Export GraphML + CSV of traced transactions
-- **Emails**: Export as .eml or .msg with headers intact
-- **Documents**: PDF/A with OCR, hash verified (SHA-256)
-- **Screenshots**: PNG with timestamp, URL visible
-- **Database exports**: CSV with schema documentation
-
-## Filing Workflow
-
-### 30-Day Timeline (US)
-
-```
-Day 0:     Detection / Investigation conclusion
-Day 1-5:   SAR drafting, evidence collection
-Day 6-10:  Internal review (AML Officer, Legal if needed)
-Day 11-15: Revisions, final approval
-Day 16-20: BSA E-Filing submission
-Day 21-25: Confirmation receipt, SAR log update
-Day 26-30: Backup filing, examiner readiness
-```
-
-### Quality Control Gates
-
-| Gate | Reviewer | Criteria |
-|------|----------|----------|
-| **Completeness** | Analyst | All required fields, attachments present |
-| **Accuracy** | Senior Analyst | Dollar amounts match source, dates consistent |
-| **Narrative Quality** | AML Officer | Meets FinCEN standards, typology cited |
-| **Legal/Privilege** | Legal (if needed) | No waiver of privilege, no tipping off |
-| **Submission** | BSA Officer | E-filing successful, confirmation saved |
-
-### SAR Log Requirements (5-Year Retention)
-
-| Field | Required |
-|-------|----------|
-| SAR Filing Date | Yes |
-| SAR Number (FinCEN) | Yes |
-| Subject Name(s) | Yes |
-| Subject ID/TIN | Yes |
-| Activity Type | Yes |
-| Dollar Amount | Yes |
-| Filing Reason | Yes |
-| Disposition | Yes |
-| Law Enforcement Contact | If applicable |
-
-## Common Filing Errors (FinCEN Enforcement Actions)
-
-| Error | Consequence | Prevention |
-|-------|-------------|------------|
-| **Late filing** (>30 days) | Enforcement action, fines | Automated calendar alerts |
-| **Incomplete narrative** | Deficiency letter, re-file | Template enforcement, peer review |
-| **Missing attachments** | Incomplete filing | Checklist sign-off |
-| **Incorrect amounts** | Credibility loss | Source data reconciliation |
-| **Tipping off** | Obstruction, criminal | Strict need-to-know, DAML process |
-| **Duplicate SARs** | Confusion, wasted resources | SAR log search before filing |
-| **Failure to amend** | Outdated info | Supplemental SAR process |
-
-## Supplemental / Amended SARs
-
-**When to File:**
-- New information materially changes the original SAR
-- Additional suspicious activity discovered
-- Law enforcement requests update
-- Correction of material error
-
-**Process:**
-1. Check "Amended" box on SAR form
-2. Reference original SAR number
-3. Complete only changed sections + narrative addendum
-4. File within 30 days of new information
-
-## International Coordination
-
-### Egmont Group
-- 160+ national FIUs share intelligence
-- Secure information exchange platform
-- Spontaneous disseminations / requests
-
-### Mutual Legal Assistance Treaties (MLATs)
-- Formal evidence sharing for prosecution
-- 6-18 month typical timeline
-- Use for account holder KYC from foreign exchanges
-
-### FinCEN 314(b) Information Sharing
-- Voluntary inter-institution sharing
-- Safe harbor from liability
-- Requires registration and annual certification
-
-## Technology Integration
-
-### Case Management → SAR Filing
-
-```
-Alert → Investigation → Case Package → SAR Draft → Review → E-File → Log
-   ↓         ↓              ↓           ↓         ↓        ↓       ↓
-  Auto-    Auto-        Template    Quality    BSA      Confir-  Retent-
-  populate  evidence   population   gates    E-Filing mation   ion
-```
-
-### Required System Capabilities
-
-- [ ] Auto-populate subject/account data from core/KYC
-- [ ] Transaction detail report generation (configurable date range)
-- [ ] Narrative template with required sections
-- [ ] Attachment management (version control, hash verification)
-- [ ] Review workflow with role-based approvals
-- [ ] BSA E-Filing API integration (or secure upload)
-- [ ] SAR log with search/reporting
-- [ ] 5-year retention with legal hold capability
-- [ ] Supplemental/amended SAR workflow
-- [ ] Audit trail (who did what, when)
-
-## Training Requirements
-
-### Annual (Minimum)
-- [ ] SAR filing requirements & timeline
-- [ ] Narrative writing workshop (with examples)
-- [ ] Typology updates (FinCEN advisories, cases)
-- [ ] System training (case management, e-filing)
-- [ ] Tipping off / confidentiality / privilege
-- [ ] Quality control / common errors
-
-### Role-Specific
-| Role | Additional Training |
-|------|---------------------|
-| **Analyst** | Investigation techniques, evidence handling |
-| **Senior Analyst** | Complex typologies, cross-border |
-| **AML Officer** | Regulatory expectations, exam prep, DAML |
-| **BSA Officer** | E-filing administration, 314(b), board reporting |
-| **Legal** | Privilege, subpoena response, MLAT |
-
-## References
-
-- **FinCEN SAR Filing Instructions** (current version)
-- **FinCEN Advisory FIN-2019-A003** (BEC/Payroll)
-- **FinCEN Advisory FIN-2020-A006** (COVID-19)
-- **FinCEN Advisory FIN-2023-A001** (Investment Fraud)
-- **FFIEC BSA/AML Examination Manual** (SAR chapter)
-- **Wolfsberg Group SAR Guidance** (international)
-- **FATF Recommendation 20** (STR obligations)
-- **EGMOnt Group Information Exchange Principles**
-- **DOJ/FinCEN Enforcement Actions** (lessons learned)
-
-## Related Skills
-
-- `aml-detection-rules` — Alert generation that triggers SAR review
-- `payroll-tax-monitoring` — Tax float SAR narratives
-- `ponzi-scheme-detection` — Ponzi SAR narratives
-- `crypto-transaction-tracing` — Blockchain evidence for SARs
-- `accounting-fraud-indicators` — Fraud typology SAR narratives
+# SAR Filing Guidelines
+
+A SAR is the institution's account of why activity is suspicious. It is filed
+on a clock that starts when the institution knows, or has reason to suspect,
+that the activity is suspicious. A wrong threshold, a missed deadline or a
+breach of confidentiality is a violation in its own right. A vague narrative
+produces a SAR that nobody can use.
+
+This page covers the US. Canada, the UK, the EU, Australia and Brazil are in
+[jurisdictions.md](jurisdictions.md). The content reflects the rules as of
+December 2026. Check the cited source before relying on a number, because
+these rules change.
+
+## US quick reference
+
+| Filer | Rule | Mandatory threshold | Deadline from initial detection | Extra time to identify a suspect |
+|-------|------|---------------------|---------------------------------|---------------------------------|
+| Bank | [31 CFR 1020.320](https://www.ecfr.gov/current/title-31/subtitle-B/chapter-X/part-1020/subpart-C/section-1020.320) | $5,000 | 30 calendar days | +30 days if no suspect is identified (60 days maximum) |
+| Casino, card club | [31 CFR 1021.320](https://www.ecfr.gov/current/title-31/subtitle-B/chapter-X/part-1021/subpart-C/section-1021.320) | $5,000 | 30 calendar days | +30 days (60 maximum) |
+| Money services business | [31 CFR 1022.320](https://www.ecfr.gov/current/title-31/subtitle-B/chapter-X/part-1022/subpart-C/section-1022.320) | **$2,000**. For issuers of money orders or traveler's checks, $5,000 when the activity surfaces only in a review of clearance records | 30 calendar days | **None** |
+| Broker-dealer | [31 CFR 1023.320](https://www.ecfr.gov/current/title-31/subtitle-B/chapter-X/part-1023/subpart-C/section-1023.320) | $5,000 | 30 calendar days | +30 days (60 maximum) |
+
+- **Bank regulators' own SAR rules add triggers.** Under [12 CFR 21.11](https://www.law.cornell.edu/cfr/text/12/21.11)
+  (OCC) and its counterparts, a bank also files for insider abuse at any
+  amount, for $5,000 or more when a suspect can be identified, and for
+  $25,000 or more even when no suspect can be identified. These are not MSB
+  thresholds.
+- **Below the threshold, a SAR is voluntary.** It is still protected by the
+  safe harbor.
+- **Violations that need immediate attention** (ongoing money laundering
+  schemes, terrorist financing) also require an immediate phone call to law
+  enforcement. The SAR is still filed on time.
+- **Retention.** Keep a copy of the SAR and its supporting documentation for
+  five years from filing.
+
+## When the 30 days start
+
+The clock starts when the institution, during its review or for other
+reasons, knows or has reason to suspect that the activity meets a definition
+of suspicious activity (FFIEC BSA/AML Examination Manual). That is the
+determination date, not the date an alert fired. Reviews must still start
+promptly, and an alert queue that sits for months is a deficiency on its own.
+
+Record three dates for every case: the alert date, the date the review
+started, and the determination date. For example, if the alert fires on
+1 March, the review opens on 3 March and the activity is determined
+suspicious on 20 March, the SAR is due by 19 April.
+
+## What FinCEN's October 2025 FAQs clarified
+
+The [SAR FAQs of October 2025](https://www.fincen.gov/system/files/2025-10/SAR-FAQs-October-2025.pdf) clarified three points:
+
+- **Near-threshold amounts.** Transactions near the $10,000 CTR threshold do
+  not by themselves require a SAR. The decision rests on the facts that make
+  the activity suspicious.
+- **Continuing activity.** No regulation requires a separate review of the
+  customer after a SAR is filed; risk-based monitoring is expected to catch
+  activity that continues. The 90-day review / 120-day filing cadence for
+  continuing-activity SARs is a suggestion, not a requirement, and the
+  institution keeps discretion over the timing.
+- **No-SAR decisions.** No regulation requires a decision not to file to be
+  documented. Earlier guidance encouraged it; a short statement is usually
+  enough, and if your own policy requires one, follow your policy.
+
+## OFAC match or SAR?
+
+| Situation | What to file |
+|-----------|--------------|
+| You blocked property or rejected a transaction | A blocking or reject report to OFAC within 10 business days ([31 CFR 501.603 and 501.604](https://ofac.treasury.gov/faqs/topic/1606)) |
+| A blocked transaction involves a terrorism or narcotics designation (SDGT, SDT, FTO, SDNT, SDNTK) and you know nothing beyond what the blocking report says | The blocking report satisfies the SAR requirement ([FinCEN unitary filing guidance, December 2004](https://www.fincen.gov/sites/default/files/guidance/20041214a.pdf)) |
+| You have information the blocking report does not contain, or the activity is suspicious on its own (structuring, attempts to evade the block, other parties involved) | A SAR as well |
+| A blocked transaction under another sanctions program | Decide under the normal SAR rule; the 2004 release covers only the designations listed above |
+| Suspected sanctions evasion with no list match (front companies, transshipment) | A SAR, with the advisory key term if one applies |
+
+## Filing mechanics (BSA E-Filing)
+
+- **Narrative:** up to 17,000 characters.
+- **Attachments:** one file only, a CSV of at most 1 MB, and the narrative must
+  describe what it contains. Every other document is supporting
+  documentation: keep it for five years and produce it on request. Do not
+  attach PDFs or statements.
+- **Key terms:** when the activity matches an advisory or alert, put the key
+  term in field 2 (the filing institution's note to FinCEN) and in the
+  narrative. The current list is on the
+  [key terms page](https://www.fincen.gov/resources/suspicious-activity-report-sar-advisory-key-terms).
+
+  | Activity | Advisory or alert | Key term |
+  |----------|-------------------|----------|
+  | Business or email account compromise | FIN-2019-A005 | `BEC FRAUD`, `EAC FRAUD`, `BEC DATA THEFT` |
+  | Convertible virtual currency | FIN-2019-A003 | `CVC FIN-2019-A003` |
+  | Money mules (COVID-19 imposter scams) | FIN-2020-A003 | `COVID19 MM FIN-2020-A003` |
+  | Pig butchering | FIN-2023-Alert005 | `FIN-2023-PIGBUTCHERING` |
+  | Chinese money laundering networks | FIN-2025-A003 | `CMLN-2025-A003` |
+  | Ransomware | FIN-2021-A004, which replaced the rescinded FIN-2020-A006 | `CYBER FIN-2021-A004`, and check field 42 (cyber event) |
+
+- **Correction:** check "Correct/amend prior report", enter the prior BSA ID,
+  and file the complete report with the correction, not only the changed
+  items. Confirm the procedure in the current FinCEN SAR filing instructions.
+- **Continuing activity:** check "Continuing activity report" and enter the
+  prior BSA ID. The narrative summarises the earlier activity and then
+  describes the new period and the new amount.
+
+## Writing the narrative
+
+Answer who, what, when, where, why and how, in three parts:
+
+1. **Opening paragraph.** What you are reporting, about whom, the date range,
+   the total amount, the BSA IDs of any prior SARs, and the key term if one
+   applies.
+2. **Body.** A chronology: dates, amounts, accounts, locations, counterparties
+   and instruments. Show how the activity departs from the customer's
+   expected activity, with numbers. Include what the customer said and what
+   the institution observed.
+3. **Closing.** What the institution did (CTRs filed, accounts restricted or
+   closed, law enforcement contacted), what documentation it keeps, and who
+   to contact for it.
+
+Write facts and the reasons they are suspicious. Do not state conclusions of
+guilt or use internal scenario codes, and do not reduce the narrative to
+"see attached".
+
+**Example.** Every name, number and institution below is fictitious.
+
+> Example Bank is filing this SAR to report suspected structuring of cash deposits by Pat Sample (Subject 1) and Sample Landscaping LLC (Subject 2), which Subject 1 wholly owns. Between March 2 and March 27, 2026, Subject 1 made 18 cash deposits of $9,100 to $9,900 each, totaling $171,600, into Subject 1's personal checking account (ending 1234) and Subject 2's business account (ending 5678) at the Main Street, Oak Avenue and Riverside branches. No prior SARs have been filed on either subject.
+>
+> The deposits fell on 14 of the 20 business days in the period. On March 4, 11, 18 and 25, Subject 1 made two deposits at different branches on the same day, totaling $18,700 to $19,600 per day; the bank filed CTRs for those four days. On March 16, at the Oak Avenue branch, Subject 1 asked the teller whether deposits "under ten thousand" are reported to the government, then reduced a $12,000 deposit to $9,500 and kept the rest of the cash.
+>
+> When the accounts were opened in January 2024, Subject 1 said cash deposits from landscaping work would be about $3,000 per month. Over the previous twelve months, cash deposits to both accounts averaged $2,400 per month and never exceeded $9,000 in a month; the March 2026 total is about 71 times that average. Between March 9 and March 31, 2026, $158,000 left the two accounts in four outgoing domestic wires to Jamie Example Imports LLC at Other Bank, N.A. (account ending 9012), a company with no apparent connection to landscaping. Asked about the source of the cash on March 20, Subject 1 said it came from "customer payments" and provided no invoices.
+>
+> On March 30, 2026, the bank stopped accepting cash deposits to both accounts and opened a review of the relationship for closure. Deposit tickets, branch video logs and wire records are retained and are available on request from the BSA Officer, Example Bank, (555) 010-0000.
+
+## Confidentiality and safe harbor
+
+- **Do not disclose.** Never reveal a SAR, or any information that would
+  reveal one exists, including to the subject
+  ([31 U.S.C. 5318(g)(2)](https://www.law.cornell.edu/uscode/text/31/5318); 31 CFR 1020.320(e)).
+- **Subpoenas.** If a subpoena or request asks for a SAR, decline to produce
+  it and notify FinCEN.
+- **Underlying records.** The transaction records and other facts behind a SAR
+  can be produced in the normal course of business.
+- **Safe harbor.** 31 U.S.C. 5318(g)(3) protects the institution and its
+  employees from civil liability for reporting, including voluntary SARs.
+
+## Common mistakes
+
+- Applying the banking regulators' $5,000/$25,000 "suspect / no suspect" rule
+  to every filer. An MSB files at $2,000 and gets no extra 30 days.
+- Starting the clock at the alert, or never starting it while an
+  investigation stays open indefinitely.
+- Attaching PDFs or several files. Only one CSV of up to 1 MB is accepted,
+  and it must be described in the narrative.
+- Filing a correction that contains only the changed items.
+- Treating every OFAC hit as a SAR, or assuming a blocking report covers
+  every program and every fact.
+- Writing a generic narrative ("customer made suspicious deposits"), or
+  leaving out the expected activity that the deposits are compared against.
+- Citing the wrong advisory. FIN-2019-A003 is about CVC, not BEC.
+  FIN-2020-A006 (ransomware) was rescinded and replaced by FIN-2021-A004.
+- Leaving the key term out of field 2 when an advisory applies.
+- Producing a SAR in response to a subpoena, or letting branch staff warn the
+  customer.
+
+## Related skills
+
+- [aml-detection-rules](../aml-detection-rules/SKILL.md): the alerts that start a review
+- [crypto-transaction-tracing](../crypto-transaction-tracing/SKILL.md): on-chain evidence for CVC SARs

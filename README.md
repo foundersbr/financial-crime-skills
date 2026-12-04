@@ -1,313 +1,125 @@
 # Compliance AML Skills
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Claude Code Skills](https://img.shields.io/badge/Claude%20Code-Skills-blue.svg)](https://claude.ai/code)
-[![Status: Production Ready](https://img.shields.io/badge/Status-Production%20Ready-green.svg)]()
+Claude Code skills for detecting, investigating and reporting money
+laundering. They are written for compliance, financial crime and
+investigation teams: they help find laundering so that it can be
+investigated and reported.
 
-A comprehensive suite of **defensive** Anti-Money Laundering (AML) and financial crime detection skills for Claude Code. These skills provide detection rules, investigation methodologies, monitoring procedures, and regulatory reporting guidance for compliance teams, financial institutions, and security professionals.
+> **Not legal advice.** The regulatory content reflects primary sources
+> checked in December 2026. Thresholds, deadlines and sanctions lists change:
+> confirm them against the sources each skill cites, and with counsel, before
+> relying on them.
 
-> **Important**: These skills are designed for **defensive/compliance use only** — detecting, preventing, and reporting financial crime. They do not facilitate money laundering or any illegal activity.
+## Skills
 
----
+| Skill | State | What it covers |
+|-------|-------|----------------|
+| [aml-detection-rules](aml-detection-rules/SKILL.md) | Revised, with tests | Seven transaction-monitoring scenarios in portable SQL: structuring, rapid movement, funnel accounts, new-account pass-through, high-risk jurisdictions and profile deviation. Three Sigma 2.x correlation rules. How to aggregate as the regulation does and how to defend each threshold |
+| [sar-filing-guidelines](sar-filing-guidelines/SKILL.md) | Revised | US SAR thresholds and deadlines for banks, casinos, MSBs and broker-dealers; FinCEN's October 2025 SAR FAQs; OFAC reports; advisory key terms; writing the narrative. [jurisdictions.md](sar-filing-guidelines/jurisdictions.md) covers Canada, the UK, the EU, Australia and Brazil |
+| [crypto-transaction-tracing](crypto-transaction-tracing/SKILL.md) | Revised, with tests | Bitcoin address clustering that records the evidence for each link, point-in-time watchlist screening in SQL and Sigma, mixer status, typologies and the evidence a SAR needs |
+| [accounting-fraud-indicators](accounting-fraud-indicators/SKILL.md) | Not yet revised | Accounting fraud red flags |
+| [payroll-tax-monitoring](payroll-tax-monitoring/SKILL.md) | Not yet revised | Payroll tax deposit monitoring |
+| [ponzi-scheme-detection](ponzi-scheme-detection/SKILL.md) | Not yet revised | Ponzi scheme indicators |
 
-## 🎯 Skills Overview
+The three skills not yet revised contain case details, figures and code that
+have not been checked, and some of them are known to be wrong. Do not rely on
+them until they have been revised.
 
-| Skill | Description | Use Case |
-|-------|-------------|----------|
-| [`aml-detection-rules`](./aml-detection-rules) | 10 Sigma rules, Splunk queries, and SQL detection logic for ML patterns (structuring, layering, integration, Ponzi, payroll float, shell companies, crypto mixing) | SIEM rule development, transaction monitoring |
-| [`accounting-fraud-indicators`](./accounting-fraud-indicators) | 7 fraud categories with red flags, detection queries, and investigation procedures based on 10 real DOJ cases | Auditor toolkit, fraud risk assessment |
-| [`ponzi-scheme-detection`](./ponzi-scheme-detection) | Statistical framework (volatility, autocorrelation, Sharpe, Bayesian scoring) + feeder fund mapping + custodian verification | Investment due diligence, regulatory exams |
-| [`payroll-tax-monitoring`](./payroll-tax-monitoring) | Deposit timeliness, account balance ratios, inter-account transfers, multi-client commingling detection for payroll processors | Banking controls, tax authority examinations |
-| [`crypto-transaction-tracing`](./crypto-transaction-tracing) | Address clustering, entity attribution, cross-chain tracing, mixer detection, exchange off-ramp identification | Blockchain forensics, SAR evidence, crypto compliance |
-| [`sar-filing-guidelines`](./sar-filing-guidelines) | FinCEN/FinTRAC/AUSTRAC/goAML SAR/STR filing procedures, narrative standards, evidence packaging, filing workflows, quality control | Regulatory reporting, BSA compliance |
+## Install
 
----
-
-## 🚀 Quick Start
-
-### Installation (Claude Code)
+Claude Code loads each skill from a folder that contains a `SKILL.md`, placed
+directly under a skills directory. From a clone of this repository, copy the
+revised skills into your personal skills directory:
 
 ```bash
-# Clone this repository
-git clone https://github.com/yourusername/compliance-aml.git
-
-# Copy skills to your Claude skills directory
-cp -r compliance-aml/* ~/.claude/skills/compliance-aml/
-
-# Or for project-local installation
-mkdir -p .claude/skills
-cp -r compliance-aml .claude/skills/
+mkdir -p ~/.claude/skills
+cp -r aml-detection-rules sar-filing-guidelines crypto-transaction-tracing ~/.claude/skills/
 ```
 
-### Usage in Claude Code
+For a single project, copy the same folders into that project's
+`.claude/skills/` folder instead. Copy whole folders: each skill links to the
+SQL, Sigma, Python or reference files next to it, and the skills link to each
+other, so install them together.
 
-Once installed, invoke skills naturally in conversation:
+Claude uses a skill when a request matches its description, for example:
 
-```
-"Use aml-detection-rules to write a Sigma rule for structuring detection"
-"Apply ponzi-scheme-detection to analyze this fund's return series"
-"Use crypto-transaction-tracing to investigate this Bitcoin address cluster"
-"Follow sar-filing-guidelines to draft a SAR narrative for this case"
-```
+- "Write a SQL scenario for cash structuring across branches and conductors."
+- "We found this activity on 3 March. Do we file a SAR, and when is it due?"
+- "Which of these Bitcoin addresses belong to the same wallet, and how sure can we be?"
 
----
+## Tests
 
-## 📋 Skill Details
+The tests run every SQL scenario on SQLite against planted positives and near
+misses, check the structure of the Sigma rules, exercise the clustering code,
+and check each revised skill's metadata, links and length.
 
-### 1. AML Detection Rules (`aml-detection-rules`)
-
-**10 production-ready detection rules** based on analysis of 10 real DOJ prosecutions (2015-2024):
-
-| Rule ID | Pattern | Based On | Sigma/YAML |
-|---------|---------|----------|------------|
-| `a1b2c3d4...` | Payroll Tax Float Abuse | John Bean ($133M+) | ✅ |
-| `b2c3d4e5...` | Mass Fraudulent Deductions | Jack Fisher ($1.3B+) | ✅ |
-| `c3d4e5f6...` | Crypto Mixing/Layering | Gordon Beckstead ($50M+) | ✅ |
-| `d4e5f6a7...` | Cash Business Dilution | Rui Fang Yu ($20M+) | ✅ |
-| `e5f6a7b8...` | Ponzi Return Anomaly | Randolph Hirsch ($15.9M+) | ✅ |
-| `f6a7b8c9...` | Circular Wire Transfers | Douglas Richardson (6 counts) | ✅ |
-| `a7b8c9d0...` | Fictitious Vendors | Jonathan Weston ($6.8M+) | ✅ |
-| `b8c9d0e1...` | Fiduciary Self-Dealing | James Nix ($6M+) | ✅ |
-| `c9d0e1f2...` | Straw Investor Distributions | Ronald Deabler ($5.3M+) | ✅ |
-| `d0e1f2a3...` | Offshore Layering | Angelica Mendoza Rubio ($5.1M+) | ✅ |
-
-**Features:**
-- Sigma rule format (vendor-neutral)
-- Splunk/Elastic queries
-- SQL detection logic
-- False positive tuning guidance
-- Deployment checklist
-
----
-
-### 2. Accounting Fraud Indicators (`accounting-fraud-indicators`)
-
-**7 fraud categories** with 40+ specific red flags:
-
-| Category | Key Indicators | Detection |
-|----------|----------------|-----------|
-| **Revenue Recognition** | Channel stuffing, bill-and-hold, premature recognition | Journal entry testing, contract review |
-| **Expense Manipulation** | Capitalization of opex, fictitious vendors, related-party | Vendor verification, three-way match |
-| **Asset Misappropriation** | Skimming, lapping, ghost employees, inventory theft | Surprise counts, payroll analytics |
-| **Financial Statement Fraud** | Cookie jar reserves, round-tripping, off-balance sheet | Ratio analysis, Benford's Law |
-| **Corruption/Bribery** | Unusual payments, third-party intermediaries, gifts | FCPA/UK Bribery Act screening |
-| **Payroll/HR Fraud** | Ghost employees, time theft, commission manipulation | Payroll analytics, headcount reconciliation |
-| **Cyber-Enabled Fraud** | BEC, ransomware, credential theft, insider threat | Email analytics, UEBA, threat intel |
-
----
-
-### 3. Ponzi Scheme Detection (`ponzi-scheme-detection`)
-
-**Statistical detection framework** with Bayesian scoring:
-
-```python
-# Core tests (run on 24+ months of returns)
-✅ Implausibly low volatility (< 0.5% monthly)
-✅ Implausible Sharpe ratio (> 5.0)
-✅ Zero/near-zero drawdown (< 3% over 3+ years)
-✅ Zero negative return months
-✅ High autocorrelation (> 0.9)
-✅ Subscription/redemption correlation (> 0.8)
-✅ Auditor independence verification
-✅ Custodian/broker confirmation discrepancies
-✅ Feeder fund structure mapping
+```bash
+python -m pip install pytest ruamel.yaml
+python -m pytest
 ```
 
-**Output:** Probability score (LOW/MEDIUM/HIGH) with triggered flags
+They were run with Python 3.15. Deliberately broken copies of the SQL and of
+`clustering.py` (mutation testing) were all caught by the tests.
 
----
+## What has not been validated
 
-### 4. Payroll Tax Monitoring (`payroll-tax-monitoring`)
+- The SQL is written in a portable subset but has run only on SQLite. Run the
+  same test cases on your own database before deploying it.
+- The Sigma rules are checked for structure, not converted with `sigma-cli`
+  or run in a SIEM. Run `sigma check` and convert them for your backend before
+  use. The crypto rule's `%crypto_watchlist%` placeholder must be filled by a
+  pySigma processing pipeline.
+- The Splunk SPL in `aml-detection-rules` has not been run.
+- `clustering.py` has been tested on synthetic transactions, not on chain
+  data.
 
-**Real-time monitoring architecture** for payroll processors:
+## Cases cited in the revised skills
 
-| Monitor | Threshold | Action |
-|---------|-----------|--------|
-| Deposit days past due | > 5 days | Alert |
-| Balance/Liability ratio | > 3.0 | HIGH risk |
-| Payroll account outflows | Any non-tax | Analyst queue |
-| Omnibus account coverage | < 100% | CRITICAL |
-| Schedule downgrades | > 2/year | Review |
+| Case | What happened | Used in |
+|------|---------------|---------|
+| [Ronald Deabler](https://www.justice.gov/usao-ndga/pr/former-cpa-sentenced-federal-prison-laundering-funds-stolen-childrens-healthcare) (N.D. Ga., 4 years) | $5.3M stolen from Children's Healthcare of Atlanta through business email compromise landed in a former CPA's account and was moved on | aml-detection-rules |
+| [Angelica Mendoza Rubio](https://www.justice.gov/usao-wdwi/pr/mexican-accountant-sentenced-5-years-role-international-money-laundering-scheme) (W.D. Wis., 5 years) | About $5.1M in bulk cash moved through US funnel accounts in five months | aml-detection-rules |
+| [Rui Fang Yu](https://www.justice.gov/opa/pr/two-year-prison-sentence-woman-who-laundered-over-20m-dollars) (2 years) | More than $20M in drug proceeds ran through an airline-ticket consolidator's accounts for a Chinese money laundering network | aml-detection-rules |
+| [Gordon Brad Beckstead](https://www.justice.gov/usao-nj/pr/nevada-man-admits-money-laundering-and-tax-offenses-related-bitclub-network-fraud-scheme) (D.N.J., guilty plea 2022) | Entities, bank accounts and false information to banks hid proceeds of the $722M BitClub Network fraud | aml-detection-rules, crypto-transaction-tracing |
 
-**Integrations:** EFTPS, banking cores, payroll processors, state DOR, Secretary of State
+The SAR narrative example in `sar-filing-guidelines` is fictitious.
 
----
+## Main sources
 
-### 5. Crypto Transaction Tracing (`crypto-transaction-tracing`)
+Each skill cites its sources next to the facts they support. The main ones:
 
-**Complete blockchain forensics methodology:**
+- FinCEN, [SAR FAQs, October 2025](https://www.fincen.gov/system/files/2025-10/SAR-FAQs-October-2025.pdf) and [SAR advisory key terms](https://www.fincen.gov/resources/suspicious-activity-report-sar-advisory-key-terms)
+- FINTRAC, [reporting suspicious transactions](https://fintrac-canafe.canada.ca/guidance-directives/transaction-operation/str-dod/str-dod-eng)
+- National Crime Agency, [suspicious activity reports](https://www.nationalcrimeagency.gov.uk/what-we-do/crime-threats/money-laundering-and-illicit-finance/suspicious-activity-reports)
+- AUSTRAC, [suspicious matter reports](https://www.austrac.gov.au/glossary/suspicious-matter-report-smr)
+- Banco Central do Brasil, [Circular 3.978](https://normativos.bcb.gov.br/Lists/Normativos/Attachments/50905/Circ_3978_v6_P.pdf)
+- FATF, [Recommendations](https://www.fatf-gafi.org/en/publications/Fatfrecommendations/Fatf-recommendations.html)
 
-```
-Phase 1: Address Identification (1-4 hrs)
-  → Explorers, CT logs, label providers
+## Contributing
 
-Phase 2: Cluster Expansion (4-24 hrs)
-  → Common-spend, change address, behavioral heuristics
+Issues and pull requests are welcome. A change is ready when:
 
-Phase 3: Entity Attribution (24-72 hrs)
-  → KYC, label DBs, OFAC, OSINT, forum scraping
+- the skill's `name` matches its folder, and its `description` starts with
+  "Use when" and lists only when to use the skill, in at most 1,024
+  characters;
+- `SKILL.md` stays under 500 lines, with longer reference material in a
+  separate file next to it;
+- each threshold, deadline, status and case links to a primary source;
+- SQL, Sigma rules and code come with tests, and `python -m pytest` passes;
+- examples use fictitious people and data, marked as such.
 
-Phase 4: Cross-Chain Tracing
-  → Bridge monitoring, wrapped assets, DEX swaps
+## 👋 About the author
 
-Phase 5: Mixer Detection
-  → Tornado, Wasabi, Whirlpool, Sinbad, Railgun
+Hi, my name is **Kelvin**. I started this project to help people who struggle to prepare for the **Claude certifications** (CCAO-F, CCDV-F, CCDV-P, CCAR-F and CCAR-P). I have already earned my first SAP certification, and I built this simulator so anyone can practise for the Claude exams for free.
 
-Phase 6: Exchange Off-Ramp Identification
-  → Deposit address clusters, behavioral patterns
-```
+**Want to support me?** I don't need money. What I need is an **opportunity** to move abroad from Brazil and keep growing my knowledge.
 
-**Artifacts:** GraphML transaction graphs, funds flow summaries, attribution evidence packages, SAR narrative templates
+I'm looking for **SAP Basis** or **Junior AI Engineer** roles in Europe: **Portugal, France, Spain, Switzerland, Germany, Italy and Austria**.
 
----
+Unfortunately I don't hold European citizenship, so the company would most likely need to sponsor my visa, but I guarantee a return on that investment. Growth opportunities in Brazil are limited.
 
-### 6. SAR Filing Guidelines (`sar-filing-guidelines`)
+If you'd like to help, **please refer me at your company**. It would mean a lot to me!
 
-**Complete regulatory filing procedures** for 5 jurisdictions:
+## License
 
-| Jurisdiction | Report | Threshold | Timeline |
-|--------------|--------|-----------|----------|
-| **US (FinCEN)** | SAR | ≥$5K known / ≥$25K unknown | 30 calendar days |
-| **Canada (FINTRAC)** | STR | Reasonable grounds | Asap (≤30 days) |
-| **EU (goAML)** | STR | Any suspicion | Without delay |
-| **Australia (AUSTRAC)** | SMR | Reasonable suspicion | 24-48 hrs / ≤30 days |
-| **UK (NCA)** | SAR | Any suspicion | Asap |
-
-**Includes:**
-- Narrative writing standards (6 required sections)
-- Quality checklist (DO/DON'T examples)
-- Evidence packaging standards (Exhibits A-E + typology supplements)
-- 30-day filing workflow with quality gates
-- Common errors from FinCEN enforcement actions
-- Technology integration requirements
-- Training curriculum
-
----
-
-## 🏗️ Architecture
-
-```
-compliance-aml/
-├── aml-detection-rules/
-│   └── SKILL.md           # 10 Sigma rules + Splunk + SQL
-├── accounting-fraud-indicators/
-│   └── SKILL.md           # 7 fraud categories + detection
-├── ponzi-scheme-detection/
-│   └── SKILL.md           # Statistical framework + Bayesian
-├── payroll-tax-monitoring/
-│   └── SKILL.md           # Real-time monitoring + rules
-├── crypto-transaction-tracing/
-│   └── SKILL.md           # Blockchain forensics methodology
-└── sar-filing-guidelines/
-    └── SKILL.md           # Multi-jurisdictional SAR/STR procedures
-```
-
-Each skill follows the **Claude Code SKILL.md format**:
-- `name` — unique identifier
-- `description` — one-line summary
-- `When to Use` / `When NOT to Use` — clear boundaries
-- Detailed methodology with code/query examples
-- References to regulations and case law
-- Related skills cross-references
-
----
-
-## 📚 References & Case Law
-
-All skills grounded in **real enforcement actions**:
-
-| Case | Amount | Pattern | Skills Referenced |
-|------|--------|---------|-------------------|
-| **John Bean** (USAO-SDFL 2023) | $133M+ | Payroll tax float | aml-detection-rules, payroll-tax-monitoring, sar-filing-guidelines |
-| **Jack Fisher** (USAO-EDNY 2022) | $1.3B+ | Fraudulent deductions | aml-detection-rules, accounting-fraud-indicators |
-| **Gordon Beckstead** (USAO-DC 2021) | $50M+ | Crypto mixing/layering | aml-detection-rules, crypto-transaction-tracing |
-| **Rui Fang Yu** (USAO-CDCA 2020) | $20M+ | Cash business structuring | aml-detection-rules, accounting-fraud-indicators |
-| **Randolph Hirsch** (USAO-SDNY 2019) | $15.9M+ | Ponzi scheme | aml-detection-rules, ponzi-scheme-detection, sar-filing-guidelines |
-| **Douglas Richardson** (USAO-EDVA 2018) | — | Wire fraud/circular transfers | aml-detection-rules |
-| **Jonathan Weston** (USAO-EDNY 2017) | $6.8M+ | Fictitious vendors | aml-detection-rules, accounting-fraud-indicators |
-| **James Nix** (USAO-NDGA 2016) | $6M+ | Fiduciary abuse | aml-detection-rules, accounting-fraud-indicators |
-| **Ronald Deabler** (USAO-EDMO 2015) | $5.3M+ | Straw investors | aml-detection-rules |
-| **Angelica Mendoza Rubio** (USAO-SDTX 2024) | $5.1M+ | Offshore layering | aml-detection-rules, crypto-transaction-tracing |
-
-**Regulatory Sources:**
-- FinCEN Advisories (2019-A003, 2020-A006, 2023-A001)
-- FFIEC BSA/AML Examination Manual
-- FATF Recommendations (esp. Rec. 20)
-- Wolfsberg Group Guidance
-- Egmont Group Information Exchange Principles
-- IRS LB&I Practice Units
-- OCC/FDIC/Fed Guidance
-
----
-
-## ⚖️ Legal & Ethical Use
-
-### ✅ Permitted Uses
-- Building AML transaction monitoring systems
-- Conducting compliance examinations
-- Training compliance analysts
-- Preparing SAR/STR filings
-- Investigating suspicious activity
-- Due diligence on investments/counterparties
-- Regulatory reporting automation
-
-### ❌ Prohibited Uses
-- Facilitating money laundering or tax evasion
-- Evading detection by authorities
-- Structuring transactions to avoid thresholds
-- Providing legal advice (consult qualified counsel)
-- Any use contrary to applicable law
-
-### 📜 Disclaimer
-These skills provide **technical methodologies** for detection and compliance. They do not constitute legal advice. Financial institutions must consult qualified legal counsel for regulatory compliance decisions. The authors assume no liability for misuse or regulatory outcomes.
-
----
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/new-detection-rule`)
-3. Follow the existing SKILL.md format
-4. Include regulatory references and false positive tuning
-5. Submit a Pull Request
-
-### Skill Format Requirements
-- YAML frontmatter with `name` and `description`
-- `When to Use` / `When NOT to Use` sections
-- Methodology with executable code/query examples
-- Regulatory/case law references
-- Cross-references to related skills
-
----
-
-## 📄 License
-
-MIT License — see [LICENSE](LICENSE) for details.
-
----
-
-## 🔗 Related Resources
-
-- [FinCEN BSA E-Filing](https://bsaefiling.fincen.gov/)
-- [FINTRAC Reporting](https://www.fintrac-canafe.gc.ca/reporting-declaration-eng.asp)
-- [AUSTRAC Reporting](https://www.austrac.gov.au/reporting)
-- [NCA SAR Portal](https://www.nationalcrimeagency.gov.uk/what-we-do/crime-threats/money-laundering/suspicious-activity-reports)
-- [goAML Platform](https://www.unodc.org/unodc/en/money-laundering/goaml.html)
-- [Wolfsberg Group](https://www.wolfsberg-principles.com/)
-- [FATF Recommendations](https://www.fatf-gafi.org/recommendations.html)
-
----
-
-## 📞 Support
-
-- **Issues**: [GitHub Issues](https://github.com/yourusername/compliance-aml/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/yourusername/compliance-aml/discussions)
-- **Security**: Report vulnerabilities privately via GitHub Security Advisories
-
----
-
-*Built for compliance professionals, by compliance professionals. Stay vigilant. Stay compliant.*
-
----
-
-**Note:** This README supersedes the earlier draft attempt. It is linked from the GitHub repository root at `C:\Users\kelvin\Desktop\Laundry\compliance-aml\README.md`. Created per user instruction: "faca um documentozinho de apresentacao legal em ingles, pode criar outrs skills para combater lavagem de dinheiro com base no documento que eu enviei."
+MIT. See [LICENSE](LICENSE).

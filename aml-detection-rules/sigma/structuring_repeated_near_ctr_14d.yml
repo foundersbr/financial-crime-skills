@@ -1,0 +1,50 @@
+title: Cash Deposit Just Below The CTR Threshold
+id: 0433aefa-5bab-40fa-88a3-1e1c50b300d7
+name: aml_cash_in_near_ctr
+status: experimental
+description: >-
+  Single cash deposit between 8,000 and 10,000 USD. Base event for the
+  repeated-deposit correlation rule in this file. Amounts near the threshold do
+  not by themselves require a SAR (FinCEN SAR FAQs, October 2025).
+references:
+  - https://www.fincen.gov/system/files/2025-10/SAR-FAQs-October-2025.pdf
+author: compliance-aml contributors
+date: 2026-12-04
+logsource:
+  product: core_banking
+  category: financial_transaction
+detection:
+  selection:
+    channel: CASH
+    direction: IN
+    amount|gte: 8000
+    amount|lte: 10000
+  condition: selection
+falsepositives:
+  - Customers whose normal deposit size falls in this band
+level: informational
+---
+title: Repeated Cash Deposits Just Below The CTR Threshold Within 14 Days
+id: 800f9403-222a-40a8-96c9-6b7b4beb5a1e
+status: experimental
+description: >-
+  Three or more cash deposits of 8,000 to 10,000 USD by one customer within 14
+  days. Counts single deposits, not daily totals: the SQL scenario
+  structuring_below_threshold_pattern aggregates by business day first, which
+  also catches a near-threshold day built from two smaller deposits.
+references:
+  - https://www.law.cornell.edu/uscode/text/31/5324
+author: compliance-aml contributors
+date: 2026-12-04
+correlation:
+  type: event_count
+  rules:
+    - aml_cash_in_near_ctr
+  group-by:
+    - customer_id
+  timespan: 14d
+  condition:
+    gte: 3
+falsepositives:
+  - Businesses with stable daily cash receipts in this range (compare with KYC expected activity)
+level: medium

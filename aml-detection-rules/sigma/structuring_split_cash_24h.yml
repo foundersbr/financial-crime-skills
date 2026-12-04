@@ -1,0 +1,53 @@
+title: Cash Deposit At Or Below The CTR Threshold
+id: c8d30405-07dc-403e-8838-d0cde055bbef
+name: aml_cash_in_at_or_below_ctr
+status: experimental
+description: >-
+  Cash deposit of 10,000 USD or less. Base event for the split-cash correlation
+  rule in this file; on its own it is not an alert. Copy with direction OUT to
+  cover withdrawals: deposits and withdrawals are aggregated separately.
+references:
+  - https://www.ecfr.gov/current/title-31/subtitle-B/chapter-X/part-1010/subpart-C/section-1010.311
+author: compliance-aml contributors
+date: 2026-12-04
+logsource:
+  product: core_banking
+  category: financial_transaction
+detection:
+  selection:
+    channel: CASH
+    direction: IN
+    amount|lte: 10000
+  condition: selection
+falsepositives:
+  - Every ordinary cash deposit matches; only the correlation rule is meant to alert
+level: informational
+---
+title: Split Cash Deposits Exceeding The CTR Threshold Within 24 Hours
+id: 5ae45fd9-7fa7-4043-b5d2-0eff9c631536
+status: experimental
+description: >-
+  Cash deposits by one customer, each at or below 10,000 USD, that sum to more
+  than 10,000 USD within 24 hours, so at least two deposits were split. Sigma
+  timespans are sliding windows, not business days: regulatory aggregation
+  (31 CFR 1010.313) belongs in the SQL scenario structuring_same_day. Use this
+  rule for near-real-time alerting, and check that your Sigma backend supports
+  value_sum correlations.
+references:
+  - https://www.ecfr.gov/current/title-31/subtitle-B/chapter-X/part-1010/subpart-C/section-1010.313
+  - https://www.law.cornell.edu/uscode/text/31/5324
+author: compliance-aml contributors
+date: 2026-12-04
+correlation:
+  type: value_sum
+  rules:
+    - aml_cash_in_at_or_below_ctr
+  group-by:
+    - customer_id
+  timespan: 24h
+  condition:
+    field: amount
+    gt: 10000
+falsepositives:
+  - Cash-intensive businesses making several routine deposits a day (segment thresholds by customer type)
+level: medium

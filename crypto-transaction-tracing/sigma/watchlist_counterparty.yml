@@ -1,0 +1,28 @@
+title: Crypto Transfer To Or From A Watchlisted Address
+id: 27ce9f07-85c2-4334-870d-423ebc601448
+status: experimental
+description: >-
+  Customer crypto transfer whose counterparty address is on the institution's
+  maintained watchlist (sanctioned addresses from the OFAC SDN list, mixers,
+  ransomware, scam and darknet-market addresses). Addresses are never hardcoded
+  in the rule: the %crypto_watchlist% placeholder is expanded at conversion time
+  from the current list (pySigma placeholder processing). Rebuild the rule when
+  the list changes, and re-screen history: delisting does not erase past exposure.
+references:
+  - https://sanctionssearch.ofac.treas.gov/
+  - https://home.treasury.gov/news/press-releases/sb0057
+author: compliance-aml contributors
+date: 2026-12-04
+logsource:
+  product: crypto_platform
+  category: crypto_transfer
+detection:
+  selection_destination:
+    destination_address|expand: '%crypto_watchlist%'
+  selection_source:
+    source_address|expand: '%crypto_watchlist%'
+  condition: 1 of selection_*
+falsepositives:
+  - Stale list entries (check the listed and delisted dates before escalating)
+  - Unsolicited dust or address-poisoning transfers sent to the customer
+level: high

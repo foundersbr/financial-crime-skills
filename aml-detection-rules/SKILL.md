@@ -1,462 +1,195 @@
 ---
 name: aml-detection-rules
-description: "Sigma rules, Splunk queries, and SQL detection logic for identifying money laundering patterns in financial transaction data. Covers structuring, layering, integration, and scheme-specific indicators (Ponzi, payroll float, shell companies, crypto mixing)."
+description: Use when writing, reviewing, porting or tuning transaction-monitoring detection logic for money laundering (SQL scenarios, Sigma rules or SIEM queries such as Splunk SPL) for structuring or CTR evasion, funnel accounts, rapid movement of funds, money mules and business email compromise proceeds, flows to high-risk jurisdictions, or activity that departs from the customer's expected profile, or when a monitoring rule alerts too much, too little or not at all.
 ---
 
-# AML Detection Rules Skill
+# AML Detection Rules
 
-## When to Use
+Transaction-monitoring logic is defensible only if it does three things:
+aggregates the way the regulation does, actually runs on your data, and uses
+thresholds you can justify with evidence. This skill ships scenarios that do
+all three. Adapt them rather than writing rules from scratch.
 
-- Building SIEM detection rules for AML transaction monitoring
-- Writing Sigma rules for log sources (banking cores, SWIFT, ACH, wire transfers, crypto exchanges)
-- Creating Splunk/Elastic queries for suspicious activity alerts
-- Developing SQL logic for transaction monitoring systems
-- Tuning existing AML rule sets to reduce false positives
+| File | Contents | Checked by |
+|------|----------|------------|
+| [scenarios.sql](scenarios.sql) | Seven portable SQL scenarios, each with one `params` CTE | `tests/test_aml_scenarios.py`: planted positives and near misses, run on SQLite |
+| [sigma/](sigma/) | Sigma 2.x base rules paired with correlation rules | `tests/test_sigma_rules.py`: structure only; convert before deploying |
 
-## When NOT to Use
+Defensive use only. The rules find laundering so it can be investigated and reported. They are not legal advice.
 
-- **Executing or facilitating money laundering** — this skill is purely defensive
-- **Evading detection** — do not use to test evasion techniques
-- **Legal advice** — consult qualified counsel for regulatory compliance
+## Scenario catalog
 
-## Core Detection Patterns
+The parameter values are test defaults, not recommendations. Calibrate them as
+described in [Defend every threshold](#3-defend-every-threshold).
 
-Based on analysis of 10 real-world accountant money laundering cases (US DOJ prosecutions 2015-2024), the following patterns emerge:
+| ID | `-- name:` in scenarios.sql | Alerts when | Typology / basis |
+|----|-----------------------------|-------------|------------------|
+| TM-01a | `structuring_same_day` | One customer, one business day: 2+ cash transactions, each ≤ $10,000, totalling > $10,000, across accounts, branches and conductors. Deposits and withdrawals are counted separately | Structuring, 31 U.S.C. 5324; CTR aggregation, 31 CFR 1010.311 and 1010.313 |
+| TM-01b | `structuring_below_threshold_pattern` | 3+ business days within 14 days where the daily cash total is $8,000 to $10,000, and the window total exceeds $10,000 | Repeated deposits kept just below the threshold |
+| TM-02 | `rapid_movement` | 90%+ of an inflow of $25,000 or more leaves within 5 days (one alert per account) | Pass-through, layering |
+| TM-03 | `funnel_account` | $20,000+ in cash over 30 days from 3+ branches or 3+ depositors, with 80%+ moved out | Funnel accounts, [FIN-2014-A005](https://www.fincen.gov/resources/advisories/fincen-advisory-fin-2014-a005) |
+| TM-04 | `new_account_pass_through` | An account at most 90 days old receives $50,000+ from a first-time counterparty, and 70%+ leaves within 7 days | Money mules and BEC proceeds, FIN-2019-A005 and FIN-2020-A003 |
+| TM-05 | `high_risk_jurisdiction_flows` | $10,000+ in 30 days by wire, ACH or crypto to or from a country that was on your list on the transaction date | Your high-risk jurisdiction list, kept with listing dates |
+| TM-06 | `profile_deviation` | 30-day total above 3× the customer's own 180-day baseline rate or above 2× the KYC expected monthly amount, and at least $20,000 | Activity inconsistent with the customer profile |
 
-### 1. Payroll Tax Float Abuse (John Bean Pattern — $133M+)
+## Data contract
 
-**Indicators:**
-- Employer withholding taxes collected but not remitted within statutory period
-- Payroll account balances significantly exceeding expected tax liability
-- Frequent intra-account transfers between payroll and operating accounts
-- Delayed tax deposits correlating with cash flow pressure
+Build the four views described at the top of [scenarios.sql](scenarios.sql)
+over your own tables. These columns decide whether the scenarios are right:
 
-**Sigma Rule:**
+- `customer_id` is the person the transaction is by or on behalf of, which
+  is the CTR aggregation unit. It is not necessarily the account holder of
+  record.
+- `conductor_id` is who physically handled the cash. TM-03 needs it, and so
+  does a second TM-01a pass grouped by conductor, which catches one person
+  depositing for many customers.
+- `business_day` is the institution's business day (31 CFR 1010.100(h)),
+  stored as an integer day number, not a timestamp. The SQL header shows how
+  to compute it in PostgreSQL, Snowflake, BigQuery, SQL Server, Databricks
+  and SQLite.
+- `direction` with a positive `amount`. Never use signed amounts, because
+  they net out.
+- Remove reversals before building the view, or every reversal becomes a
+  false alert.
+
+## 1. Aggregate the way the regulation does
+
+| Decision | Correct | Common error |
+|----------|---------|--------------|
+| Unit | Customer, across all accounts, branches and conductors | Per account, which misses the very split structuring relies on |
+| Period | Business day (posting day) | Rolling 24 hours, or a calendar day in UTC |
+| Direction | Cash in and cash out aggregated separately | Netting deposits against withdrawals |
+| CTR threshold | More than $10,000: `> 10000` | `>= 10000`, which alerts on an exact $10,000.00 |
+| Near-threshold band | Inclusive at both ends, applied to daily totals | Single transactions only, which misses a $5,000 + $4,200 day |
+
+Every day TM-01a flags needs a CTR anyway, because the transactions add up to
+more than $10,000. The alert is about why the money was split.
+
+## 2. Make it executable
+
+**SQL.** Every scenario starts with a `params` CTE, aggregates in a CTE and
+filters in the outer query. Ratios multiply by `1.0` and divide by `NULLIF(x, 0)`. Keep this
+shape when you port a scenario, and port its tests too. Each test plants a
+positive case and a near miss: exactly $10,000, a split across two days, an
+outflow just after the window. If a scenario never fires on its planted
+positive, it is broken, not quiet.
+
+**Sigma.** Thresholds over many events need a correlation rule (Sigma 2.x).
+The `condition` of a detection rule can only combine named selections.
+
+| Invalid | Why | Valid |
+|---------|-----|-------|
+| `condition: selection and (balance > expected * 3)` | `condition` allows no comparisons and no arithmetic | Compute the ratio upstream and match `balance_ratio\|gte: 3`, or use SQL |
+| `amount: '>9000'` or `amount: 9000..10000` | Both are matched as literal strings | `amount\|gte: 9000` and `amount\|lte: 10000` in one selection |
+| `aggregation:`, `timeframe:`, `condition: selection \| count() > 20` | Invented keys, and Sigma 1 aggregation syntax that pySigma does not convert | A correlation rule: `type: event_count`, `group-by`, `timespan`, `condition: {gte: 20}` |
+| A sum or a distinct count over a window | — | `type: value_sum` or `value_count`, with `condition: {field: amount, gt: 10000}` |
+| `tags: [attack.t1589]` | ATT&CK techniques describe intrusions, not laundering typologies | Leave the tags out |
+
+The correlation half of [sigma/structuring_split_cash_24h.yml](sigma/structuring_split_cash_24h.yml):
+
 ```yaml
-title: Payroll Tax Float Abuse - Delayed Remittance
-id: a1b2c3d4-e5f6-7890-abcd-ef1234567890
-status: experimental
-description: Detects payroll tax withholdings held beyond statutory deadline with unusual account activity
-author: AML Detection Rules Skill
-date: 2024-11-21
-tags:
-  - attack.t1589
-  - aml.layering
-logsource:
-  category: financial
-  product: banking_core
-detection:
-  selection:
-    transaction_type: 'tax_withholding'
-    days_since_collection: '>30'
-  condition: selection and (account_balance > expected_liability * 3)
-fields:
-  - account_id
-  - employer_ein
-  - amount_withheld
-  - days_outstanding
-  - transfer_count
-falsepositives:
-  - Legitimate cash flow timing differences
-  - Payroll processor errors
-level: high
+correlation:
+  type: value_sum
+  rules:
+    - aml_cash_in_at_or_below_ctr   # the `name` of the base rule in the same file
+  group-by:
+    - customer_id
+  timespan: 24h
+  condition:
+    field: amount
+    gt: 10000
 ```
 
-**Splunk Query:**
-```splunk
-index=financial sourcetype=transactions transaction_type=tax_withholding
-| eval days_outstanding=now()-collection_date
-| where days_outstanding > 2592000
-| stats sum(amount) as total_withheld, count as txn_count, values(account_id) as accounts by employer_ein
-| eval expected_liability=total_withheld * 1.1
-| where total_withheld > expected_liability * 2
-| table employer_ein, total_withheld, txn_count, accounts, days_outstanding
+A Sigma `timespan` is a sliding window, not a business day. Use Sigma for
+near-real-time alerting and SQL for regulatory aggregation. Before deploying:
+
+1. Run `sigma check aml-detection-rules/sigma`.
+2. Run `sigma list correlation-methods <backend>`.
+3. Run `sigma convert -t <backend> -p <your field-mapping pipeline> aml-detection-rules/sigma`.
+   Use `--without-pipeline` instead of `-p` if your field names already match.
+4. Read the generated query. Not every backend converts every correlation type.
+
+**Splunk SPL** for TM-01a and TM-01b. These were not executed in this
+repository, and `business_day` must be an extracted field, not `_time`:
+
+```spl
+index=core_banking sourcetype=transactions channel=CASH
+| stats count AS txn_count, sum(amount) AS daily_total, max(amount) AS max_txn,
+        dc(account_id) AS account_count, dc(branch_id) AS branch_count
+        BY customer_id, direction, business_day
+| where daily_total > 10000 AND max_txn <= 10000 AND txn_count >= 2
 ```
 
-### 2. Mass Fraudulent Deduction Schemes (Jack Fisher Pattern — $1.3B+)
-
-**Indicators:**
-- High volume of identical or near-identical deduction claims across unrelated entities
-- Deduction amounts disproportionate to entity revenue/asset base
-- Common preparer/EFIN across high-deduction returns
-- Rapid filing velocity near deadline
-
-**Sigma Rule:**
-```yaml
-title: Mass Fraudulent Deduction Scheme - Preparer Anomaly
-id: b2c3d4e5-f6a7-8901-bcde-f23456789012
-status: experimental
-description: Detects tax preparers filing unusually high deduction volumes across multiple clients
-tags:
-  - aml.integration
-  - fraud.tax
-logsource:
-  category: tax_filing
-  product: irs_efile
-detection:
-  selection:
-    deduction_amount: '>100000'
-  aggregation:
-    group_by: preparer_efin
-    threshold: '>50'
-    timeframe: '30d'
-  condition: selection and aggregation
-fields:
-  - preparer_efin
-  - client_count
-  - total_deductions
-  - avg_deduction_per_client
-  - filing_velocity
-level: high
+```spl
+index=core_banking sourcetype=transactions channel=CASH earliest=-14d@d
+| stats sum(amount) AS daily_total BY customer_id, direction, business_day
+| where daily_total >= 8000 AND daily_total <= 10000
+| stats count AS near_threshold_days, sum(daily_total) AS window_total BY customer_id, direction
+| where near_threshold_days >= 3 AND window_total > 10000
 ```
 
-### 3. Crypto Mixing & Layering (Gordon Beckstead Pattern — $50M+)
+## 3. Defend every threshold
 
-**Indicators:**
-- Rapid succession of deposits/withdrawals across multiple wallets/exchanges
-- Use of known mixing services (Tornado Cash, Wasabi, Samourai, etc.)
-- Chain-hopping (BTC → ETH → XMR → BTC)
-- Round-number transfers, immediate forwardings
-- Deposits from high-risk jurisdictions followed by clean-exchange withdrawals
+Examiners ask why each threshold is where it is. "The vendor default" and "a
+number from a skill file" are not answers. For each scenario and customer
+segment:
 
-**Sigma Rule:**
-```yaml
-title: Cryptocurrency Mixing/Layering Activity
-id: c3d4e5f6-a7b8-9012-cdef-345678901234
-status: experimental
-description: Detects crypto transaction patterns consistent with mixing/layering
-tags:
-  - aml.layering
-  - crypto.mixing
-logsource:
-  category: blockchain
-  product: chainalysis
-detection:
-  selection:
-    - service_type: 'mixer'
-    - tx_pattern: 'chain_hop'
-    - round_amount: true
-    - immediate_forward: true
-  timeframe: '1h'
-  condition: 2 of selection
-fields:
-  - wallet_address
-  - tx_hash
-  - service_name
-  - amount_usd
-  - hop_count
-  - destination_exchange
-level: critical
-```
+1. **Segment first.** Cash-intensive businesses, retail customers and
+   correspondent accounts need different values. One global threshold buries
+   the riskiest segment.
+2. **Run above/below-the-line (ATL/BTL) tests.** Re-run the scenario on
+   history with the threshold stepped below the production value, and have
+   investigators work a sample of the below-the-line alerts. If productive
+   alerts (escalated to a case or a SAR) appear below the line, lower the
+   threshold. If alerts just above the line are consistently unproductive,
+   raising it may cut noise without losing coverage. Record the samples, the
+   results and the decision.
+3. **Track productivity per scenario: alerts → cases → SARs.** A scenario with no
+   SAR in a year is either deterring well or blind, and ATL/BTL tells you
+   which.
+4. **Govern it as a model.** Document data lineage, assumptions, parameter
+   changes and test results under your model risk framework:
+   [OCC 2011-12](https://www.occ.gov/news-issuances/bulletins/2011/bulletin-2011-12.html) /
+   [SR 11-7](https://www.federalreserve.gov/supervisionreg/srletters/sr1107.htm) and the
+   [interagency statement on model risk for BSA/AML systems](https://www.occ.gov/news-issuances/bulletins/2021/bulletin-2021-19.html)
+   (April 2021).
 
-### 4. High-Volume Cash Business Dilution (Rui Fang Yu Pattern — $20M+)
+## From alert to SAR
 
-**Indicators:**
-- Cash-intensive business (restaurant, car wash, laundry, ticket sales) with revenue per transaction << industry average
-- Daily cash deposits just below $10K CTR threshold (structuring)
-- Revenue growth inconsistent with foot traffic/physical capacity
-- Owner/manager personal accounts receiving business cash withdrawals
+An alert is a lead. An analyst decides, using the customer's profile and
+history and the full transaction context, whether the activity is suspicious,
+and documents the reasoning. In the US the 30-day SAR clock starts when the
+institution knows or has reason to suspect the activity is suspicious, not
+when the alert fires, but the review must be prompt. Amounts near the
+threshold do not by themselves require a SAR
+([FinCEN SAR FAQs, October 2025](https://www.fincen.gov/system/files/2025-10/SAR-FAQs-October-2025.pdf)).
+For deadlines, thresholds, narratives and other countries, see
+[sar-filing-guidelines](../sar-filing-guidelines/SKILL.md). Never tell the
+customer about an alert, a case or a SAR.
 
-**Sigma Rule:**
-```yaml
-title: Cash Business Revenue Dilution / Structuring
-id: d4e5f6a7-b8c9-0123-defa-456789012345
-status: experimental
-description: Detects cash-intensive businesses with anomalous deposit patterns
-tags:
-  - aml.placement
-  - aml.structuring
-logsource:
-  category: banking
-  product: core_banking
-detection:
-  selection:
-    business_type: ['restaurant', 'car_wash', 'laundromat', 'ticket_sales', 'convenience_store']
-    deposit_amount: 9000..10000
-    frequency: 'daily'
-  condition: selection and (deposit_count > 20 in 30d)
-fields:
-  - business_name
-  - ein
-  - daily_deposit_avg
-  - structuring_score
-  - cash_withdrawal_to_owner
-level: high
-```
+## Real cases these scenarios target
 
-### 5. Ponzi Scheme Investment Reporting (Randolph Hirsch Pattern — $15.9M+)
+| Case (court, outcome) | What happened | Scenarios |
+|-----------------------|---------------|-----------|
+| [Ronald Deabler](https://www.justice.gov/usao-ndga/pr/former-cpa-sentenced-federal-prison-laundering-funds-stolen-childrens-healthcare) (N.D. Ga., 4 years, July 2026) | Former CPA. $5.3M stolen from Children's Healthcare of Atlanta by a vendor-impersonation BEC landed in his account. He moved more than $1M to a second account after his bank blocked a transfer, and sent about $3.5M out as cashier's checks | TM-04, TM-02; SAR key term `BEC FRAUD` |
+| [Angelica Mendoza Rubio](https://www.justice.gov/usao-wdwi/pr/mexican-accountant-sentenced-5-years-role-international-money-laundering-scheme) (W.D. Wis., 5 years) | Mexico-based accountant. About $5.1M in bulk cash moved through U.S. funnel accounts in five months | TM-03, TM-02 |
+| [Rui Fang Yu](https://www.justice.gov/opa/pr/two-year-prison-sentence-woman-who-laundered-over-20m-dollars) (2 years, 2026) | Accountant at an airline-ticket consolidator. More than $20M in drug proceeds ran through her employer's accounts as purported ticket purchases for a Chinese money laundering network | TM-06, TM-03; key term `CMLN-2025-A003` |
+| [Gordon Brad Beckstead](https://www.justice.gov/usao-nj/pr/nevada-man-admits-money-laundering-and-tax-offenses-related-bitclub-network-fraud-scheme) (D.N.J., plea 2022) | Laundered BitClub Network fraud proceeds through entities and bank accounts (more than $50M in transfers) and gave banks false information | TM-02, TM-06; crypto side: [crypto-transaction-tracing](../crypto-transaction-tracing/SKILL.md) |
 
-**Indicators:**
-- Consistently reported returns (8-12% annually) with zero/near-zero volatility
-- New investor inflows perfectly tracking redemption requests
-- Auditor/preparer with limited independence from promoter
-- Complex feeder fund structures obscuring ultimate beneficiaries
+## Common mistakes
 
-**Sigma Rule:**
-```yaml
-title: Ponzi Scheme - Consistent Return Anomaly
-id: e5f6a7b8-c9d0-1234-efab-567890123456
-status: experimental
-description: Detects investment vehicles reporting implausibly consistent returns
-tags:
-  - aml.integration
-  - fraud.ponzi
-logsource:
-  category: investment
-  product: fund_admin
-detection:
-  selection:
-    reported_return_pct: 8..12
-    return_volatility: '<0.5'
-    track_record_months: '>24'
-  condition: selection and (new_investor_flow ~ redemption_flow)
-fields:
-  - fund_name
-  - advisor_crd
-  - reported_return
-  - volatility
-  - new_investor_correlation
-  - auditor_independence_flag
-level: critical
-```
+- Grouping by account instead of by customer, or netting cash in against cash out.
+- Using `>= 10000` for the CTR threshold, or a rolling 24 hours labelled as a business day.
+- Hardcoding thresholds in `WHERE` clauses instead of the `params` CTE, with no record of why.
+- Copying thresholds, including these defaults, without ATL/BTL testing.
+- Screening past transactions against today's jurisdiction list. Keep each listing's validity dates.
+- Emitting one alert per sliding window, which turns one event into an alert storm. TM-02 keeps only the first window.
+- Excluding whole cash-intensive segments to cut noise instead of giving them their own thresholds.
+- Treating a structuring alert as a SAR decision, or filing on amount alone.
+- Deploying a Sigma rule without converting it and reading the generated query.
 
-### 6. Rapid Inter-Account Transfers (Douglas Richardson Pattern — 6 wire fraud counts)
+## Related skills
 
-**Indicators:**
-- Daily/weekly circular transfers between 3+ accounts under common control
-- Transfer amounts designed to avoid single-transaction monitoring thresholds
-- Accounts at different institutions (fragmentation)
-- Transfers reversing within 24-48 hours (round-tripping)
-
-**Sigma Rule:**
-```yaml
-title: Circular Inter-Account Transfers / Round-Tripping
-id: f6a7b8c9-d0e1-2345-fabc-678901234567
-status: experimental
-description: Detects rapid circular transfers between commonly controlled accounts
-tags:
-  - aml.layering
-  - fraud.wire
-logsource:
-  category: wire_transfer
-  product: fedwire
-detection:
-  selection:
-    transfer_type: 'domestic_wire'
-    counterparty_account: 'internal_or_related'
-  aggregation:
-    group_by: originator_id
-    threshold: '>10'
-    timeframe: '7d'
-    circular_pattern: true
-  condition: selection and aggregation
-fields:
-  - originator_id
-  - account_cluster
-  - transfer_count
-  - total_volume
-  - round_trip_count
-  - institutions_involved
-level: high
-```
-
-### 7. Fictitious Vendor/Expense Schemes (Jonathan Weston Pattern — $6.8M+)
-
-**Indicators:**
-- Vendors with no physical address, website, or business registration
-- Recurring identical invoice amounts monthly
-- Payments to vendors followed by rapid withdrawal/cash-out
-- Vendor tax IDs matching shell company patterns
-- Invoices for "consulting," "marketing," "management fees" with no deliverables
-
-**Sigma Rule:**
-```yaml
-title: Fictitious Vendor / Shell Company Payments
-id: a7b8c9d0-e1f2-3456-abcd-789012345678
-status: experimental
-description: Detects payments to vendors with shell company characteristics
-tags:
-  - aml.integration
-  - fraud.ap
-logsource:
-  category: accounts_payable
-  product: erp
-detection:
-  selection:
-    vendor_age_days: '<90'
-    invoice_description: ['consulting', 'marketing', 'management_fee', 'advisory']
-    payment_frequency: 'monthly'
-    identical_amounts: true
-  enrichment:
-    - vendor_verification: 'secretary_of_state'
-    - address_verification: 'usps'
-    - website_check: 'domain_age'
-  condition: selection and (verification_failed > 2)
-fields:
-  - vendor_name
-  - vendor_ein
-  - invoice_amount
-  - payment_date
-  - verification_results
-  - beneficiary_account
-level: high
-```
-
-### 8. Personal Trust Exploitation (James Nix Pattern — $6M+)
-
-**Indicators:**
-- Fiduciary (CPA, attorney, trustee) directing client assets into self-controlled vehicles
-- Client with diminished capacity or excessive reliance on advisor
-- Investments lacking independent custody or third-party verification
-- Advisor receiving "management fees" from both client and investment vehicle
-
-**Sigma Rule:**
-```yaml
-title: Fiduciary Self-Dealing / Trust Exploitation
-id: b8c9d0e1-f2a3-4567-bcde-890123456789
-status: experimental
-description: Detects fiduciaries directing client assets to self-interested vehicles
-tags:
-  - aml.integration
-  - fraud.fiduciary
-logsource:
-  category: trust_account
-  product: custody
-detection:
-  selection:
-    fiduciary_role: ['cpa', 'attorney', 'trustee', 'financial_advisor']
-    destination_vehicle: 'advisor_controlled'
-    independent_custody: false
-    dual_compensation: true
-  condition: selection
-fields:
-  - fiduciary_name
-  - client_id
-  - vehicle_name
-  - assets_transferred
-  - fee_arrangement
-  - custody_arrangement
-level: critical
-```
-
-### 9. Structured Distribution to Straw Investors (Ronald Deabler Pattern — $5.3M+)
-
-**Indicators:**
-- Single source distributing to 10+ recipients in similar amounts ($250K-$1M each)
-- Recipients with no apparent business relationship to source
-- Recipients quickly redistributing funds (layering)
-- "Investment" documentation created post-hoc
-
-**Sigma Rule:**
-```yaml
-title: Single-Source Structured Distribution to Straw Parties
-id: c9d0e1f2-a3b4-5678-cdef-901234567890
-status: experimental
-description: Detects one-to-many distributions with straw investor characteristics
-tags:
-  - aml.layering
-  - aml.structuring
-logsource:
-  category: ach
-  product: nacha
-detection:
-  selection:
-    originator: 'single'
-    recipient_count: '>10'
-    amount_range: 250000..1000000
-    amount_variance_pct: '<10'
-  timeframe: '30d'
-  condition: selection and (recipient_redistribution > 0.5)
-fields:
-  - originator_id
-  - recipient_count
-  - amount_per_recipient
-  - redistribution_rate
-  - relationship_verification
-level: high
-```
-
-### 10. Cross-Border Layering via Offshore Entities (Angelica Mendoza Rubio Pattern — $5.1M+)
-
-**Indicators:**
-- Funds moving US → offshore (Mexico, Panama, Belize, BVI, Cayman) → US
-- Offshore entity formed shortly before first transfer
-- Real estate / business purchases offshore funded by US wires
-- Subsequent repatriation as "foreign investment income" or "loan repayment"
-- Use of nominee directors/shareholders
-
-**Sigma Rule:**
-```yaml
-title: Cross-Border Layering via Offshore Entities
-id: d0e1f2a3-b4c5-6789-defa-012345678901
-status: experimental
-description: Detects round-trip funds through offshore jurisdictions with nominee structures
-tags:
-  - aml.layering
-  - aml.integration
-  - offshore
-logsource:
-  category: international_wire
-  product: swift
-detection:
-  selection:
-    corridor: ['US->MX', 'US->PA', 'US->BZ', 'US->VG', 'US->KY', 'US->CY']
-    return_corridor: ['MX->US', 'PA->US', 'BZ->US', 'VG->US', 'KY->US', 'CY->US']
-    entity_age_days: '<365'
-    nominee_director: true
-  timeframe: '180d'
-  condition: selection and (round_trip_volume > 0.7 * outbound_volume)
-fields:
-  - originator
-  - offshore_entity
-  - jurisdiction
-  - outbound_amount
-  - return_amount
-  - entity_formation_date
-  - beneficial_owner_disclosed
-level: critical
-```
-
-## Rule Tuning Guidance
-
-| Pattern | False Positive Drivers | Tuning Knobs |
-|---------|------------------------|--------------|
-| Payroll Float | Seasonal cash flow, processor delays | Adjust days threshold (25-45), require transfer count |
-| Mass Deductions | Legitimate high-deduction industries | Whitelist known industries, increase client threshold |
-| Crypto Mixing | Legitimate trading, DeFi | Exclude known exchange hot wallets, require mixer interaction |
-| Cash Business | Legitimate high-cash businesses | Calibrate per industry benchmarks, require structuring + low revenue/transaction |
-| Ponzi Returns | Stable value funds, fixed income | Require correlation between inflows/redemptions, check auditor independence |
-| Circular Transfers | Treasury management, cash pooling | Whitelist known cash pool structures, require non-treasury purpose |
-| Fictitious Vendors | New legitimate vendors | Require multiple verification failures, check for deliverables |
-| Fiduciary Abuse | Legitimate advisory platforms | Require dual compensation + no independent custody |
-| Straw Distribution | Legitimate payroll, distributions | Require no business relationship, check redistribution |
-| Offshore Layering | Legitimate foreign investment | Require nominee + young entity + round-trip >70% |
-
-## Deployment Checklist
-
-- [ ] Map log sources to rule logsource categories
-- [ ] Enrich with reference data (entity lists, OFAC, mixer wallets, offshore registries)
-- [ ] Baseline each rule for 30 days in monitor-only mode
-- [ ] Tune thresholds per false positive analysis
-- [ ] Create investigation playbooks for each alert type
-- [ ] Integrate with case management (SAR filing workflow)
-- [ ] Schedule quarterly rule review with AML officer
-
-## References
-
-- FinCEN Advisory FIN-2020-A006 (COVID-19 Fraud)
-- FinCEN Advisory FIN-2019-A003 (Business Email Compromise)
-- FATF Guidance on Virtual Assets (2021)
-- Wolfsberg Group Correspondent Banking Due Diligence
-- Basel AML Index
-- OCC Bulletin 2020-10 (National Banks AML)
-- IRS LB&I Practice Unit: Employment Tax - Payroll Tax Float
-- DOJ Press Releases: USAO cases referenced above
-
-## Related Skills
-
-- `accounting-fraud-indicators` — Red flags for auditors
-- `ponzi-scheme-detection` — Investment fraud heuristics
-- `payroll-tax-monitoring` — Payroll float controls
-- `crypto-transaction-tracing` — Blockchain investigation
-- `sar-filing-guidelines` — Regulatory reporting
+- [sar-filing-guidelines](../sar-filing-guidelines/SKILL.md): what to file, when, and how to write the narrative
+- [crypto-transaction-tracing](../crypto-transaction-tracing/SKILL.md): on-chain tracing, clustering and watchlist screening
+- [payroll-tax-monitoring](../payroll-tax-monitoring/SKILL.md), [ponzi-scheme-detection](../ponzi-scheme-detection/SKILL.md), [accounting-fraud-indicators](../accounting-fraud-indicators/SKILL.md): fraud typologies (pending revision)
