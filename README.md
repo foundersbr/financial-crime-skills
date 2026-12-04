@@ -1,4 +1,4 @@
-# Compliance AML Skills
+# Financial Crime Skills
 
 Claude Code skills for detecting, investigating and reporting money
 laundering. They are written for compliance, financial crime and
@@ -110,7 +110,7 @@ Issues and pull requests are welcome. A change is ready when:
 
 ## 👋 About the author
 
-Hi, my name is **Kelvin**. I started this project to help people who struggle to prepare for the **Claude certifications** (CCAO-F, CCDV-F, CCDV-P, CCAR-F and CCAR-P). I have already earned my first SAP certification, and I built this simulator so anyone can practise for the Claude exams for free.
+Hi, my name is **Kelvin**. I built these skills so that compliance, financial crime and investigation teams can use Claude Code to find money laundering, trace it and report it, with every threshold, deadline and case tied to a primary source and every detection rule backed by tests. They are free for anyone to use under the MIT license.
 
 **Want to support me?** I don't need money. What I need is an **opportunity** to move abroad from Brazil and keep growing my knowledge.
 
